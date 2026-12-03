@@ -21,3 +21,9 @@ variable "alert_email" {
   type        = string
   sensitive   = true
 }
+
+variable "admin_password" {
+  description = "Mot de passe admin du site sur AKS (fourni via TF_VAR_admin_password)"
+  type        = string
+  sensitive   = true
+}

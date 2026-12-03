@@ -1,0 +1,26 @@
+# Application Argo CD du cluster AKS (à appliquer sur AKS uniquement, une seule fois) :
+#   kubectl --context aks-portfolio apply -f infra/argocd/aks/portfolio.yaml
+# Même chart que kind, avec values-aks.yaml en plus (registre GHCR, LoadBalancer…).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: portfolio
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Mansourtaleb/portfolio.git
+    targetRevision: main
+    path: helm/portfolio
+    helm:
+      releaseName: portfolio
+      valueFiles:
+        - values.yaml
+        - values-aks.yaml          # le dernier fichier l'emporte
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: portfolio           # créé par Terraform (infra/azure/k8s.tf) avec le Secret
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,16 @@
+# Surcharges pour le cluster AKS (Azure) : appliquées PAR-DESSUS values.yaml.
+# Le tag d'image reste celui de values.yaml (mis à jour par Jenkins) : kind et AKS suivent la même version.
+image:
+  registry: ghcr.io/mansourtaleb   # registre public : AKS ne peut pas joindre le Nexus local
+
+web:
+  serviceType: LoadBalancer        # Azure crée une IP publique + un load balancer
+
+api:
+  siteUrl: http://localhost:8088   # remplacé par le vrai domaine à l'étape HTTPS
+
+db:
+  fsGroup: 70                      # disque Azure neuf : sa racine appartient à root
+
+monitoring:
+  enabled: false                   # pas de Prometheus sur AKS (crédit limité) : pas de ServiceMonitor

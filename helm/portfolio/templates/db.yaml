@@ -26,12 +26,18 @@ spec:
       labels:
         app: db
     spec:
-      # Pas de fsGroup : il changerait les droits de pgdata, et Postgres refuse de démarrer
-      # si son dossier de données est accessible au groupe en écriture.
+      # Pas de fsGroup par défaut : sur un volume existant, il changerait les droits de pgdata
+      # et Postgres refuserait de démarrer (dossier de données accessible au groupe en écriture).
       securityContext:
         runAsNonRoot: true
         runAsUser: 70            # utilisateur « postgres » de l'image alpine (propriétaire de pgdata)
         runAsGroup: 70
+        {{- if .Values.db.fsGroup }}
+        # Disque NEUF (ex. Azure Disk, racine appartenant à root) : rend le volume inscriptible par l'uid 70.
+        # OnRootMismatch : appliqué une seule fois sur le volume vide, jamais sur pgdata ensuite.
+        fsGroup: {{ .Values.db.fsGroup }}
+        fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
       containers:
