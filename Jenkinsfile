@@ -124,9 +124,11 @@ pipeline {
         stage('Images Docker') {
             when { expression { env.SKIP_CI != 'true' } }
             steps {
-                sh "docker build ${OCI_LABELS} -f backend/Dockerfile.ci -t ${REGISTRY}/portfolio-api:${IMAGE_TAG} backend/target"
+                // title / description / created : sinon l'image garde ceux hérités de l'image de base (« ubuntu »…)
+                // \$(date …) : calculé par le shell au moment du build (le \ empêche Groovy de l'interpréter)
+                sh "docker build ${OCI_LABELS} --label org.opencontainers.image.created=\$(date -u +%Y-%m-%dT%H:%M:%SZ) --label org.opencontainers.image.title=portfolio-api --label org.opencontainers.image.description='API Spring Boot du portfolio' -f backend/Dockerfile.ci -t ${REGISTRY}/portfolio-api:${IMAGE_TAG} backend/target"
                 sh 'cp frontend/nginx.conf frontend/dist/frontend/nginx.conf'
-                sh "docker build ${OCI_LABELS} -f frontend/Dockerfile.ci -t ${REGISTRY}/portfolio-web:${IMAGE_TAG} frontend/dist/frontend"
+                sh "docker build ${OCI_LABELS} --label org.opencontainers.image.created=\$(date -u +%Y-%m-%dT%H:%M:%SZ) --label org.opencontainers.image.title=portfolio-web --label org.opencontainers.image.description='Site Angular du portfolio (nginx)' -f frontend/Dockerfile.ci -t ${REGISTRY}/portfolio-web:${IMAGE_TAG} frontend/dist/frontend"
             }
         }
 
