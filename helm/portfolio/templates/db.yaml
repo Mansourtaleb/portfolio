@@ -26,9 +26,22 @@ spec:
       labels:
         app: db
     spec:
+      # Pas de fsGroup : il changerait les droits de pgdata, et Postgres refuse de démarrer
+      # si son dossier de données est accessible au groupe en écriture.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70            # utilisateur « postgres » de l'image alpine (propriétaire de pgdata)
+        runAsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: {{ .Values.db.image }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 5432
           env:
@@ -47,6 +60,17 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+            - name: run
+              mountPath: /var/run/postgresql   # socket Unix et fichier de verrou
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: run
+          emptyDir:
+            sizeLimit: 1Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
   volumeClaimTemplates:
     - metadata:
         name: data
