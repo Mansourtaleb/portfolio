@@ -1,0 +1,69 @@
+{{- if .Values.networkPolicy.enabled }}
+# Pare-feu entre pods. ATTENTION : appliqué seulement si le CNI le gère (Calico, Cilium, CNI des clouds managés).
+# Sur notre cluster kind local (kindnet), ces objets sont acceptés mais SANS effet.
+#
+# 1) Tout refuser en entrée pour tous les pods du namespace : chaque flux doit ensuite être autorisé explicitement.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector: {}          # {} = tous les pods du namespace
+  policyTypes: [Ingress]
+---
+# 2) Le site : seul point d'entrée public (NodePort), ouvert à tous sur le port 80
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web-allow-http
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: web }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 80 }
+---
+# 3) L'API : joignable uniquement par nginx (proxy /api) et par Prometheus (métriques)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-allow-web-and-prometheus
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: api }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: web }
+        {{- if .Values.monitoring.enabled }}
+        # Même élément de liste : namespace ET pod doivent correspondre (pas l'un OU l'autre)
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: prometheus }
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 4) La base : joignable uniquement par l'API
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-allow-api
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: db }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: api }
+      ports:
+        - { protocol: TCP, port: 5432 }
+{{- end }}

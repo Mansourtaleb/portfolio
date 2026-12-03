@@ -29,3 +29,6 @@ db:
     limits:   { memory: 512Mi }
 monitoring:
   enabled: true      # ServiceMonitor + règles d'alerte (nécessite kube-prometheus-stack)
+
+networkPolicy:
+  enabled: true     # pare-feu entre pods (effectif seulement avec un CNI qui les applique)
