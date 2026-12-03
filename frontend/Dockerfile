@@ -9,7 +9,10 @@ COPY . .
 RUN npx ng build --configuration production
 
 # ---------- Étape 2 : Nginx sert les fichiers ----------
-FROM nginx:1.27-alpine
+# Branche « stable » de nginx (1.30) : chaque rebuild récupère les derniers correctifs de sécurité
+FROM nginx:1.30-alpine
+# Applique les correctifs Alpine publiés depuis la sortie de l'image nginx (sinon les CVE « fixed » restent)
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
 EXPOSE 80

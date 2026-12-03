@@ -20,6 +20,8 @@ pipeline {
     environment {
         IMAGE_TAG = "1.0.${env.BUILD_NUMBER}"
         REGISTRY  = 'localhost:8083'
+        // Trivy épinglé par digest : on exécute exactement l'image vérifiée (un tag peut être déplacé)
+        TRIVY     = 'aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb'
     }
 
     stages {
@@ -121,6 +123,27 @@ pipeline {
                 sh "docker build -f backend/Dockerfile.ci -t ${REGISTRY}/portfolio-api:${IMAGE_TAG} backend/target"
                 sh 'cp frontend/nginx.conf frontend/dist/frontend/nginx.conf'
                 sh "docker build -f frontend/Dockerfile.ci -t ${REGISTRY}/portfolio-web:${IMAGE_TAG} frontend/dist/frontend"
+            }
+        }
+
+        // Sécurité des images : une image avec une faille CRITICAL corrigeable ne part jamais dans Nexus
+        stage('Scan sécurité (Trivy)') {
+            when { expression { env.SKIP_CI != 'true' } }
+            steps {
+                script {
+                    // trivy-cache : volume Docker, la base des failles n'est pas retéléchargée à chaque build
+                    def trivy = "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache ${TRIVY} image --timeout 15m --skip-version-check --scanners vuln,secret"
+                    for (img in ['portfolio-api', 'portfolio-web']) {
+                        // 1) Rapport HIGH + CRITICAL dans le log, pour information (ne bloque pas)
+                        sh "${trivy} --severity HIGH,CRITICAL --exit-code 0 ${REGISTRY}/${img}:${IMAGE_TAG}"
+                        // 2) Blocage : CRITICAL pour lesquelles un correctif existe (--ignore-unfixed)
+                        sh "${trivy} --skip-db-update --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 ${REGISTRY}/${img}:${IMAGE_TAG}"
+                    }
+                }
+            }
+            post {
+                // image refusée : on ne la garde pas sur le disque
+                failure { sh "docker rmi ${REGISTRY}/portfolio-api:${IMAGE_TAG} ${REGISTRY}/portfolio-web:${IMAGE_TAG} || true" }
             }
         }
 
