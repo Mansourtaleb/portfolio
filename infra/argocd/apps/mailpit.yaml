@@ -1,0 +1,21 @@
+# Mailpit (boîte mail de test des alertes) : de simples manifestes YAML, pas de chart Helm.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mailpit
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Mansourtaleb/portfolio.git
+    targetRevision: main
+    path: infra/monitoring
+    directory:
+      include: mailpit.yaml          # le dossier contient aussi values.yaml (valeurs Helm, pas un manifeste)
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

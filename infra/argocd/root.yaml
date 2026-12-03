@@ -1,0 +1,21 @@
+# Application racine (« App of Apps ») : elle ne déploie pas de pods, elle déploie les Applications
+# décrites dans infra/argocd/apps/. Ajouter un composant = ajouter un fichier dans ce dossier.
+# C'est la seule ressource créée à la main : kubectl apply -f infra/argocd/root.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Mansourtaleb/portfolio.git
+    targetRevision: main
+    path: infra/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd                 # les Applications enfants vivent dans le namespace d'Argo CD
+  syncPolicy:
+    automated:
+      prune: true                     # fichier supprimé de Git = Application (et ses ressources) supprimée
+      selfHeal: true

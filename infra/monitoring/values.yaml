@@ -40,6 +40,27 @@ prometheus:
       limits:   { memory: 1Gi }
 
 grafana:
+  # Mot de passe admin lu dans un Secret créé hors de Git (sinon le chart en génère un nouveau à chaque rendu)
+  admin:
+    existingSecret: grafana-admin
+  # Dashboards « as code » : téléchargés depuis grafana.com à chaque démarrage (Grafana n'a pas de disque persistant)
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: grafana-com
+          orgId: 1
+          folder: Portfolio
+          type: file
+          disableDeletion: true
+          options:
+            path: /var/lib/grafana/dashboards/grafana-com
+  dashboards:
+    grafana-com:
+      jvm-micrometer:
+        gnetId: 4701                # JVM (Micrometer) : mémoire, GC, threads de l'API Spring Boot
+        revision: 10
+        datasource: Prometheus      # remplace ${DS_PROMETHEUS} dans le JSON du dashboard
   # Source de données Loki (logs), à côté de Prometheus (métriques)
   additionalDataSources:
     - name: Loki

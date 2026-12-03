@@ -1,4 +1,4 @@
-# L'application « portfolio » telle que décrite dans Git : Argo CD fait converger le cluster vers cet état.
+# Application « portfolio » (api, web, base) : Argo CD fait converger le cluster vers l'état décrit dans Git.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

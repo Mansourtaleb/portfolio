@@ -1,0 +1,39 @@
+# Monitoring (Prometheus, Grafana, Alertmanager) : chart officiel + nos valeurs versionnées dans ce dépôt.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  # Deux sources : le chart vient du dépôt Helm officiel, le fichier de valeurs vient de notre dépôt Git
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 93.3.0          # version figée : une mise à jour = un commit relu
+      helm:
+        releaseName: monitoring       # mêmes noms que la release Helm existante : Argo CD l'adopte
+        valueFiles:
+          - $values/infra/monitoring/values.yaml
+    - repoURL: https://github.com/Mansourtaleb/portfolio.git
+      targetRevision: main
+      ref: values                     # « $values » ci-dessus = la racine de ce dépôt
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true          # CRD trop volumineuses pour l'application classique (limite de 256 Ko)
+      - RespectIgnoreDifferences=true
+  # Le certificat des webhooks est injecté après coup par un Job du chart :
+  # sans cette exception, Argo CD le verrait comme une dérive et l'effacerait.
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions: ['.webhooks[]?.clientConfig.caBundle']
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions: ['.webhooks[]?.clientConfig.caBundle']
