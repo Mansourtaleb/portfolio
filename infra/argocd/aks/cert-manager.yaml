@@ -27,3 +27,13 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true            # CRD volumineuses
+      - RespectIgnoreDifferences=true
+  # Le certificat du webhook est injecté après coup par cainjector :
+  # sans cette exception, Argo CD le verrait comme une dérive (même cas que kube-prometheus-stack).
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions: ['.webhooks[]?.clientConfig.caBundle']
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions: ['.webhooks[]?.clientConfig.caBundle']
