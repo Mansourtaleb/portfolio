@@ -40,3 +40,8 @@ backup:
   schedule: "0 3 * * *"    # tous les jours à 3 h (heure de Paris)
   retentionDays: 7         # dumps plus anciens supprimés
   storage: 1Gi
+
+ingress:
+  enabled: false    # HTTPS avec Traefik + cert-manager (activé sur AKS)
+  className: traefik
+  host: ""

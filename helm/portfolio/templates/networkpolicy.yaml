@@ -71,3 +71,20 @@ spec:
       ports:
         - { protocol: TCP, port: 5432 }
 {{- end }}
+{{- if and .Values.networkPolicy.enabled .Values.ingress.enabled }}
+---
+# 5) Pod temporaire de cert-manager pour le défi Let's Encrypt (HTTP-01), joint par Traefik sur le port 8089
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: acme-solver-allow-http
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      acme.cert-manager.io/http01-solver: "true"
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8089 }
+{{- end }}

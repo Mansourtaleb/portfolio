@@ -1,0 +1,29 @@
+# cert-manager : obtient et renouvelle automatiquement les certificats HTTPS (Let's Encrypt).
+#   kubectl --context aks-portfolio apply -f infra/argocd/aks/cert-manager.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    targetRevision: v1.21.3
+    helm:
+      valuesObject:
+        crds:
+          enabled: true                 # installe les types Certificate, Issuer… avec le chart
+        resources:
+          requests: { cpu: 20m, memory: 64Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true            # CRD volumineuses

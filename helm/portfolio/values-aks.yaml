@@ -4,13 +4,19 @@ image:
   registry: ghcr.io/mansourtaleb   # registre public : AKS ne peut pas joindre le Nexus local
 
 web:
-  serviceType: LoadBalancer        # Azure crée une IP publique + un load balancer
+  serviceType: ClusterIP           # plus exposé directement : le trafic passe par Traefik (HTTPS)
 
 api:
-  siteUrl: http://localhost:8088   # remplacé par le vrai domaine à l'étape HTTPS
+  siteUrl: https://mansourtaleb-portfolio.spaincentral.cloudapp.azure.com
 
 db:
   fsGroup: 70                      # disque Azure neuf : sa racine appartient à root
 
 monitoring:
   enabled: false                   # pas de Prometheus sur AKS (crédit limité) : pas de ServiceMonitor
+
+ingress:
+  enabled: true
+  className: traefik
+  # Nom DNS gratuit fourni par Azure (label posé sur l'IP publique de Traefik, voir infra/argocd/aks/traefik.yaml)
+  host: mansourtaleb-portfolio.spaincentral.cloudapp.azure.com

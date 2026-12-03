@@ -1,0 +1,46 @@
+{{- if .Values.ingress.enabled }}
+# Émetteur de certificats Let's Encrypt (namespaced : limité à ce namespace).
+# cert-manager prouve à Let's Encrypt qu'on contrôle le domaine (défi HTTP-01), puis renouvelle seul tous les ~60 jours.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # Le type « Issuer » n'existe qu'une fois cert-manager installé : Argo CD réessaie au lieu d'échouer
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account-key     # clé du compte ACME, générée par cert-manager
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ .Values.ingress.className }}
+---
+# Entrée HTTPS du site : Traefik reçoit le trafic du domaine et l'envoie au Service web.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    cert-manager.io/issuer: letsencrypt  # cert-manager crée le certificat demandé dans « tls » ci-dessous
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: web-tls                # certificat + clé privée, stockés dans un Secret
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
+{{- end }}

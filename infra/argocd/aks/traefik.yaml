@@ -1,0 +1,40 @@
+# Traefik : contrôleur d'entrée (Ingress) du cluster AKS, seule IP publique du site.
+#   kubectl --context aks-portfolio apply -f infra/argocd/aks/traefik.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://traefik.github.io/charts
+    chart: traefik
+    targetRevision: 43.0.0              # version figée : une mise à jour = un commit relu
+    helm:
+      valuesObject:
+        service:
+          annotations:
+            # Azure attribue un nom DNS gratuit à l'IP publique : <label>.spaincentral.cloudapp.azure.com
+            service.beta.kubernetes.io/azure-dns-label-name: mansourtaleb-portfolio
+        ports:
+          web:
+            allowACMEByPass: true       # le défi Let's Encrypt (/.well-known/acme-challenge) n'est pas redirigé
+            http:
+              redirections:
+                entryPoint:             # tout le HTTP (port 80) est redirigé vers HTTPS (443)
+                  to: websecure
+                  scheme: https
+                  permanent: true
+        resources:
+          requests: { cpu: 50m, memory: 64Mi }
+          limits:   { memory: 256Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: traefik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
