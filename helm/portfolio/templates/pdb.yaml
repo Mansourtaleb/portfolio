@@ -1,0 +1,18 @@
+{{- if gt (int .Values.web.replicas) 1 }}
+# PodDisruptionBudget : pendant une maintenance volontaire (kubectl drain, mise à jour des nœuds),
+# Kubernetes refuse d'expulser un pod web si cela laisserait moins d'1 pod disponible.
+# Le site reste donc en ligne pendant les opérations.
+#
+# Pas de PDB pour api (1 réplica) ni db (StatefulSet à 1 réplica) : avec minAvailable: 1 et un seul pod,
+# AUCUNE expulsion ne serait jamais possible → un « kubectl drain » resterait bloqué indéfiniment.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: web
+{{- end }}
