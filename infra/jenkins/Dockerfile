@@ -1,5 +1,6 @@
 # Jenkins LTS (Java 21) + client Docker + Helm + plugins de base
-FROM jenkins/jenkins:lts-jdk21
+# Version figée (tag + digest) : une mise à jour de Jenkins = un commit relu, jamais une surprise au rebuild
+FROM jenkins/jenkins:2.580.3-lts-jdk21@sha256:161ec15b027ea80911256552191034bf2aaede1aa39dd06ca1fef60d9b585be5
 USER root
 # On récupère uniquement le binaire "docker" (client) depuis l'image officielle
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
