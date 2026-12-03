@@ -18,7 +18,11 @@ pipeline {
     }
 
     environment {
-        IMAGE_TAG = "1.0.${env.BUILD_NUMBER}"
+        // Tag traçable : numéro de build Jenkins + 7 premiers caractères du commit Git (ex. 1.0.47-8d08b28)
+        // → depuis une image en production, on retrouve le build ET le code source exact.
+        IMAGE_TAG = "1.0.${env.BUILD_NUMBER}-${env.GIT_COMMIT.substring(0, 7)}"
+        // Étiquettes OCI standard, lisibles avec « docker inspect » (aussi par Nexus, Trivy, Argo CD…)
+        OCI_LABELS = "--label org.opencontainers.image.revision=${env.GIT_COMMIT} --label org.opencontainers.image.version=${IMAGE_TAG} --label org.opencontainers.image.source=https://github.com/Mansourtaleb/portfolio"
         REGISTRY  = 'localhost:8083'
         // Trivy épinglé par digest : on exécute exactement l'image vérifiée (un tag peut être déplacé)
         TRIVY     = 'aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb'
@@ -120,9 +124,9 @@ pipeline {
         stage('Images Docker') {
             when { expression { env.SKIP_CI != 'true' } }
             steps {
-                sh "docker build -f backend/Dockerfile.ci -t ${REGISTRY}/portfolio-api:${IMAGE_TAG} backend/target"
+                sh "docker build ${OCI_LABELS} -f backend/Dockerfile.ci -t ${REGISTRY}/portfolio-api:${IMAGE_TAG} backend/target"
                 sh 'cp frontend/nginx.conf frontend/dist/frontend/nginx.conf'
-                sh "docker build -f frontend/Dockerfile.ci -t ${REGISTRY}/portfolio-web:${IMAGE_TAG} frontend/dist/frontend"
+                sh "docker build ${OCI_LABELS} -f frontend/Dockerfile.ci -t ${REGISTRY}/portfolio-web:${IMAGE_TAG} frontend/dist/frontend"
             }
         }
 
