@@ -28,12 +28,13 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true            # CRD volumineuses
       - RespectIgnoreDifferences=true
-  # Le certificat du webhook est injecté après coup par cainjector :
-  # sans cette exception, Argo CD le verrait comme une dérive (même cas que kube-prometheus-stack).
+  # Deux composants modifient les webhooks APRÈS Argo CD : cainjector (injecte le certificat, caBundle)
+  # et « admissionsenforcer » d'AKS (exclut les namespaces système, namespaceSelector).
+  # On ignore les champs qu'ils gèrent, sinon Argo CD y verrait une dérive permanente.
   ignoreDifferences:
     - group: admissionregistration.k8s.io
       kind: ValidatingWebhookConfiguration
-      jqPathExpressions: ['.webhooks[]?.clientConfig.caBundle']
+      managedFieldsManagers: [cert-manager-cainjector, admissionsenforcer]
     - group: admissionregistration.k8s.io
       kind: MutatingWebhookConfiguration
-      jqPathExpressions: ['.webhooks[]?.clientConfig.caBundle']
+      managedFieldsManagers: [cert-manager-cainjector, admissionsenforcer]
