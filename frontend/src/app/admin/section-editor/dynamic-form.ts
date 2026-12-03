@@ -5,6 +5,9 @@ import { LinesInput } from './lines-input';
 import { FieldDef } from './sections';
 import { TagInput } from './tag-input';
 
+// Exception assumée : un formulaire générique manipule des valeurs de types variés (texte, booléen, liste…)
+// décrits à l'exécution par FieldDef ; TypeScript ne peut pas les connaître à la compilation.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Draft = Record<string, any>;
 
 /**
@@ -40,8 +43,8 @@ type Draft = Record<string, any>;
                 [placeholder]="field.placeholder ?? 'Tapez puis Entrée'" />
             }
             @case ('lines') {
-              <label>{{ field.label }}</label>
-              <app-lines-input [value]="draft[field.key]" (valueChange)="setList(field.key, $event)"
+              <span class="label" [id]="'f-' + field.key">{{ field.label }}</span>
+              <app-lines-input role="group" [attr.aria-labelledby]="'f-' + field.key" [value]="draft[field.key]" (valueChange)="setList(field.key, $event)"
                 [placeholder]="field.placeholder ?? ''" />
             }
             @default {

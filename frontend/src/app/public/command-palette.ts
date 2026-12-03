@@ -47,8 +47,8 @@ const normalize = (s: string) =>
   imports: [Icon, TranslatePipe],
   template: `
     @if (service.open()) {
-      <div class="backdrop" (click)="close()">
-        <div class="palette" role="dialog" aria-modal="true" aria-label="Recherche rapide" (click)="$event.stopPropagation()">
+      <div class="backdrop" tabindex="-1" (click)="onBackdropClick($event)" (keydown.escape)="close()">
+        <div class="palette" role="dialog" aria-modal="true" aria-label="Recherche rapide">
           <div class="search">
             <app-icon name="search" [size]="18" />
             <input #field type="text" [value]="query()" (input)="query.set(field.value); active.set(0)"
@@ -63,7 +63,7 @@ const normalize = (s: string) =>
                 <li class="group" role="presentation">{{ groupLabel(cmd.group) }}</li>
               }
               <li [id]="'cmd-' + cmd.id" role="option" class="item" [class.active]="i === active()" [attr.aria-selected]="i === active()"
-                (mousemove)="active.set(i)" (click)="execute(cmd)">
+                (mousemove)="active.set(i)" (click)="execute(cmd)" (keydown.enter)="execute(cmd)" tabindex="-1">
                 <span class="icon"><app-icon [name]="cmd.icon" [size]="16" /></span>
                 <span class="label">{{ cmd.label }}</span>
                 @if (cmd.hint) { <span class="hint">{{ cmd.hint }}</span> }
@@ -186,7 +186,11 @@ export class CommandPalette {
     const typing = target instanceof Element && !!target.closest('input, textarea, select, [contenteditable]');
     if ((event.key === 'k' || event.key === 'K') && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      this.service.open() ? this.close() : this.openPalette();
+      if (this.service.open()) {
+        this.close();
+      } else {
+        this.openPalette();
+      }
     } else if (event.key === '/' && !typing && !this.service.open()) {
       event.preventDefault();
       this.openPalette();
@@ -235,7 +239,13 @@ export class CommandPalette {
       if (cmd) {
         this.execute(cmd);
       }
-    } else if (event.key === 'Escape') {
+    }
+    // Échap : géré par (keydown.escape) sur le fond, la touche remonte depuis le champ de recherche
+  }
+
+  /** Un clic sur le fond (pas sur la palette elle-même) ferme la recherche. */
+  protected onBackdropClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
       this.close();
     }
   }

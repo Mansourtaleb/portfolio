@@ -17,6 +17,15 @@ import { Avatar } from '../../shared/avatar';
 import { Icon } from '../../shared/icon';
 import { RichTextPipe } from '../../shared/rich-text.pipe';
 
+/** Contenu possible d'un événement SSE envoyé par l'API de l'assistant. */
+interface StreamEvent {
+  text?: string;
+  id?: number;
+  feedbackToken?: string;
+  suggestions?: unknown;
+  message?: string;
+}
+
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -162,7 +171,7 @@ export class AssistantWidget {
     if (!dataLines.length) {
       return;
     }
-    let data: any;
+    let data: StreamEvent;
     try {
       data = JSON.parse(dataLines.join('\n'));
     } catch {
@@ -173,14 +182,14 @@ export class AssistantWidget {
         this.patchLast((m) => ({ ...m, content: m.content + (data.text ?? '') }));
         break;
       case 'sources':
-        this.patchLast((m) => ({ ...m, sources: data as ChatSource[] }));
+        this.patchLast((m) => ({ ...m, sources: data as unknown as ChatSource[] }));
         break;
       case 'done':
         this.patchLast((m) => ({
           ...m,
           exchangeId: data.id ?? undefined,
           feedbackToken: data.feedbackToken ?? undefined,
-          suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+          suggestions: Array.isArray(data.suggestions) ? (data.suggestions as string[]) : [],
         }));
         break;
       case 'error':

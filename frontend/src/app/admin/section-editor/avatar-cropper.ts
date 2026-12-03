@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, input, output, signal } from '@angular/core';
 
 import { Icon } from '../../shared/icon';
 
@@ -34,7 +34,7 @@ const MAX_ZOOM = 4;
       </div>
       <p class="hint">Glissez pour cadrer · molette ou curseur pour zoomer</p>
       <div class="actions">
-        <button class="btn btn-ghost" type="button" (click)="cancel.emit()">Annuler</button>
+        <button class="btn btn-ghost" type="button" (click)="cancelled.emit()">Annuler</button>
         <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="export()">
           {{ busy() ? 'Envoi…' : 'Enregistrer la photo' }}
         </button>
@@ -56,11 +56,11 @@ const MAX_ZOOM = 4;
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AvatarCropper {
+export class AvatarCropper implements OnInit, OnDestroy {
   readonly file = input.required<File>();
   readonly busy = input(false);
   readonly cropped = output<Blob>();
-  readonly cancel = output<void>();
+  readonly cancelled = output<void>();
 
   protected readonly stage = STAGE;
   protected readonly maxZoom = MAX_ZOOM;

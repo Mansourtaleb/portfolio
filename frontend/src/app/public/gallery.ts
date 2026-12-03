@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, input, signal, viewChild } from '@angular/core';
 
 import { ProjectImage } from '../core/models';
 import { TranslatePipe } from '../core/i18n';
@@ -40,10 +40,10 @@ import { Icon } from '../shared/icon';
     }
 
     @if (viewerOpen()) {
-      <div class="viewer" role="dialog" aria-modal="true" aria-label="Visionneuse d'images" (click)="closeViewer()"
+      <div class="viewer" role="dialog" aria-modal="true" aria-label="Visionneuse d'images" tabindex="-1" (click)="onViewerClick($event)" (keydown)="onKey($event)"
         (touchstart)="touchStart($event)" (touchend)="touchEnd($event)">
         <button #closeBtn type="button" class="v-close" (click)="closeViewer()" aria-label="Fermer"><app-icon name="x" [size]="22" /></button>
-        <figure (click)="$event.stopPropagation()">
+        <figure>
           <img [src]="current().url" [alt]="current().caption ?? 'Capture d’écran du projet'" />
           <figcaption>
             @if (current().caption) { <span>{{ current().caption }}</span> }
@@ -100,7 +100,7 @@ import { Icon } from '../shared/icon';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Gallery {
+export class Gallery implements OnDestroy {
   readonly images = input<ProjectImage[]>([]);
   protected readonly index = signal(0);
   protected readonly viewerOpen = signal(false);
@@ -127,7 +127,14 @@ export class Gallery {
     this.opener?.focus();
   }
 
-  @HostListener('document:keydown', ['$event'])
+  /** Un clic sur le fond sombre (pas sur l'image ni les boutons) ferme la visionneuse. */
+  protected onViewerClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.closeViewer();
+    }
+  }
+
+  /** Clavier : le focus est dans la visionneuse (bouton Fermer), les touches remontent jusqu'ici. */
   protected onKey(event: KeyboardEvent): void {
     if (!this.viewerOpen()) {
       return;

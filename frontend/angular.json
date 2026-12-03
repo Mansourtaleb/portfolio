@@ -2,7 +2,8 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
-    "packageManager": "npm"
+    "packageManager": "npm",
+    "schematicCollections": ["angular-eslint"]
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -70,7 +71,10 @@
               "outputHashing": "all",
               "optimization": {
                 "scripts": true,
-                "styles": { "minify": true, "inlineCritical": true },
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": true
+                },
                 "fonts": false
               },
               "serviceWorker": "ngsw-config.json"
@@ -104,6 +108,12 @@
             "runner": "vitest",
             "tsConfig": "tsconfig.spec.json",
             "coverageReporters": ["text-summary", "lcov"]
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
         }
       }

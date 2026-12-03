@@ -34,7 +34,7 @@ const MAX_SOURCE_BYTES = 15 * 1024 * 1024;
         <h2 class="font-semibold mb-1 flex items-center gap-2"><app-icon name="camera" [size]="18" /> Photo de profil</h2>
         <p class="text-sm text-muted mb-5">Affichée dans le hero, l'en-tête et la bulle de l'assistant. Sans photo : initiales.</p>
         @if (cropFile(); as file) {
-          <app-avatar-cropper [file]="file" [busy]="uploadingAvatar()" (cropped)="uploadAvatar($event)" (cancel)="cropFile.set(null)" />
+          <app-avatar-cropper [file]="file" [busy]="uploadingAvatar()" (cropped)="uploadAvatar($event)" (cancelled)="cropFile.set(null)" />
         } @else {
           <div class="flex items-center gap-5">
             <app-avatar [src]="avatarUrl()" [name]="profile()?.fullName ?? ''" [size]="96" [halo]="true" [available]="true" />

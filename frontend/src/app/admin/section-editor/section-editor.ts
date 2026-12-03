@@ -13,6 +13,8 @@ import { TRANSLATABLE, TranslationPanel } from './translation-panel';
 import { PublicationState } from '../publication.service';
 import { sectionByKey } from './sections';
 
+// Exception assumée : cet écran CRUD est générique, les champs d'un élément dépendent de la section.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Item = { id: number; visible: boolean; sortOrder: number } & Record<string, any>;
 
 /** Écran CRUD générique : liste, création, édition, suppression, ordre (glisser-déposer) et publication. */

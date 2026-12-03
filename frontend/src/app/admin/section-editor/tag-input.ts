@@ -11,7 +11,7 @@ import { Icon } from '../../shared/icon';
   selector: 'app-tag-input',
   imports: [Icon, CdkDropList, CdkDrag],
   template: `
-    <div class="box" (click)="field.focus()" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="drop($event)">
+    <div class="box" tabindex="-1" (focus)="field.focus()" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="drop($event)">
       @for (tag of value(); track tag; let i = $index) {
         <span class="tag" cdkDrag>
           <span class="mono">{{ tag }}</span>
