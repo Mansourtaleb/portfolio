@@ -398,7 +398,11 @@
                         <textarea id="c-message" class="textarea" name="message" rows="5" [(ngModel)]="contact.message" required minlength="10" maxlength="5000"></textarea>
                         @if (contactErrors()['message']) {<span class="error">{{ contactErrors()['message'] }}</span>}
                       </div>
-                      <input class="honeypot" name="website" [(ngModel)]="contact.website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+                      <!-- Piège à robots : invisible pour les humains, rempli seulement par les bots -->
+                      <div class="honeypot" aria-hidden="true">
+                        <label for="c-website">Site web (ne pas remplir)</label>
+                        <input id="c-website" name="website" [(ngModel)]="contact.website" tabindex="-1" autocomplete="off" />
+                      </div>
                       @if (contactError()) {
                         <p class="alert alert-error">{{ contactError() }}</p>
                       }

@@ -52,7 +52,7 @@ export class AuthService {
     } catch {
       /* rien */
     }
-    this.router.navigate(['/admin/login']);
+    void this.router.navigate(['/admin/login']); // résultat de la navigation volontairement ignoré
   }
 
   private restore(): Session | null {

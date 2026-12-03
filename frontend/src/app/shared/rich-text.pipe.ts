@@ -21,7 +21,8 @@ export class RichTextPipe implements PipeTransform {
     let inList = false;
     for (const raw of lines) {
       const line = raw.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      const item = /^\s*[-•*]\s+(.*)$/.exec(line);
+      // \S après \s+ : les deux parties ne se chevauchent pas → pas de retour arrière exponentiel (ReDoS)
+      const item = /^\s*[-•*]\s+(\S.*)$/.exec(line);
       if (item) {
         if (!inList) {
           html += '<ul>';

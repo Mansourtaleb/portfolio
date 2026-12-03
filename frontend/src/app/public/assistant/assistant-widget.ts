@@ -114,7 +114,8 @@ export class AssistantWidget {
       { role: 'assistant', content: '', streaming: true },
     ]);
     this.busy.set(true);
-    this.stream(question, history).finally(() => {
+    // void : la promesse est volontairement non attendue (les erreurs sont gérées dans stream)
+    void this.stream(question, history).finally(() => {
       this.busy.set(false);
       this.patchLast((m) => ({ ...m, streaming: false }));
     });

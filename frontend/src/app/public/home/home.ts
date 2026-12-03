@@ -24,6 +24,12 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
   contact: 'Contact',
 };
 
+/** « Angular (signals) » → « Angular » : retire la parenthèse finale, sans expression régulière. */
+function withoutParenthesis(skill: string): string {
+  const open = skill.indexOf('(');
+  return open >= 0 && skill.endsWith(')') ? skill.slice(0, open).trimEnd() : skill;
+}
+
 @Component({
   selector: 'app-home',
   imports: [RouterLink, FormsModule, Icon, AssistantWidget, SiteHeader, RevealDirective, Avatar, TranslatePipe],
@@ -58,7 +64,7 @@ export class Home {
   /** Technologies mises en avant dans la carte « code » du héros. */
   protected readonly heroStack = computed(() => {
     const skills = this.data()?.skills ?? [];
-    return skills.flatMap((s) => s.items).slice(0, 4).map((s) => s.replace(/\s*\(.*\)$/, ''));
+    return skills.flatMap((s) => s.items).slice(0, 4).map(withoutParenthesis);
   });
 
   /** Nombre de technologies distinctes (carte « En chiffres »). */

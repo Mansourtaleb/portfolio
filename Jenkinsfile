@@ -74,7 +74,7 @@ pipeline {
             agent {
                 docker {
                     image 'portfolio-node-agent:22-npm11.6.2'  // agent préparé : versions figées
-                    args '-v npm-cache:/root/.npm'
+                    args '-v npm-cache:/root/.npm -v sonar-cache:/root/.sonar'   // sonar-cache : Java et moteur du scanner téléchargés une seule fois
                     reuseNode true
                 }
             }
@@ -91,8 +91,15 @@ pipeline {
                         fi
                         npx ng lint                            # analyse statique (ESLint) : le contrôle le moins cher, en premier
                         npx ng test --watch=false --coverage   # tests unitaires (Vitest) + couverture lcov
-                        npx ng build --configuration production
                     '''
+                    // Analyse SonarQube du frontend (projet portfolio-web). Hors withSonarQubeEnv, volontairement :
+                    // l'étape « Quality Gate » attend ainsi toujours l'analyse du backend, sans ambiguïté entre
+                    // les deux branches parallèles. Le scanner attend lui-même le Quality Gate du frontend
+                    // (sonar.qualitygate.wait) et fait échouer le build s'il est rouge.
+                    withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                        sh 'npx sonar-scanner-npm -Dsonar.host.url=http://host.docker.internal:9000 -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300'
+                    }
+                    sh 'npx ng build --configuration production'
                 }
             }
         }

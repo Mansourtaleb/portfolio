@@ -28,6 +28,7 @@
     "@angular/cli": "^21.2.29",
     "@angular/compiler-cli": "^21.2.0",
     "@eslint/js": "^10.0.1",
+    "@sonar/scan": "^5.1.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@vitest/coverage-v8": "^4.1.12",
     "angular-eslint": "21.4.0",
