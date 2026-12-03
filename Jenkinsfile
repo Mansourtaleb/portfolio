@@ -24,6 +24,8 @@ pipeline {
         // Étiquettes OCI standard, lisibles avec « docker inspect » (aussi par Nexus, Trivy, Argo CD…)
         OCI_LABELS = "--label org.opencontainers.image.revision=${env.GIT_COMMIT} --label org.opencontainers.image.version=${IMAGE_TAG} --label org.opencontainers.image.source=https://github.com/Mansourtaleb/portfolio"
         REGISTRY  = 'localhost:8083'
+        // Registre public pour le cluster AKS (Azure ne peut pas joindre le Nexus local). Nom en minuscules obligatoire.
+        GHCR      = 'ghcr.io/mansourtaleb'
         // Trivy épinglé par digest : on exécute exactement l'image vérifiée (un tag peut être déplacé)
         TRIVY     = 'aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb'
     }
@@ -168,8 +170,31 @@ pipeline {
             post {
                 always {
                     sh 'docker logout $REGISTRY || true'
-                    // les images sont dans Nexus : on libère le disque local
-                    sh "docker rmi ${REGISTRY}/portfolio-api:${IMAGE_TAG} ${REGISTRY}/portfolio-web:${IMAGE_TAG} || true"
+                    // (les images locales sont supprimées après la publication GHCR)
+                }
+            }
+        }
+
+        // Même image (même digest), seconde adresse : GHCR, accessible depuis AKS. Build once, publish twice.
+        stage('Publication GHCR') {
+            when { expression { env.SKIP_CI != 'true' } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'ghcr-push', usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
+                    retry(3) {
+                        sh 'echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin'
+                        script {
+                            for (img in ['portfolio-api', 'portfolio-web']) {
+                                sh "docker tag ${REGISTRY}/${img}:${IMAGE_TAG} ${GHCR}/${img}:${IMAGE_TAG}"
+                                sh "docker push ${GHCR}/${img}:${IMAGE_TAG}"
+                            }
+                        }
+                    }
+                }
+            }
+            post {
+                always {
+                    sh 'docker logout ghcr.io || true'
+                    sh "docker rmi ${GHCR}/portfolio-api:${IMAGE_TAG} ${GHCR}/portfolio-web:${IMAGE_TAG} ${REGISTRY}/portfolio-api:${IMAGE_TAG} ${REGISTRY}/portfolio-web:${IMAGE_TAG} || true"
                 }
             }
         }
