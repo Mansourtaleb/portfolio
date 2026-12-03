@@ -32,3 +32,9 @@ monitoring:
 
 networkPolicy:
   enabled: true     # pare-feu entre pods (effectif seulement avec un CNI qui les applique)
+
+backup:
+  enabled: true
+  schedule: "0 3 * * *"    # tous les jours à 3 h (heure de Paris)
+  retentionDays: 7         # dumps plus anciens supprimés
+  storage: 1Gi

@@ -1,0 +1,91 @@
+{{- if .Values.backup.enabled }}
+# Volume des sauvegardes : séparé de celui de la base (si la base est corrompue ou supprimée, les dumps restent)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-backups
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/resource-policy: keep                        # « helm uninstall » ne le supprime pas
+    argocd.argoproj.io/sync-options: Delete=false        # Argo CD non plus (même avec prune)
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.backup.storage }}
+---
+# Sauvegarde logique de la base chaque nuit avec pg_dump
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  timeZone: Europe/Paris
+  concurrencyPolicy: Forbid          # jamais deux sauvegardes en même temps
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2                # 2 nouvelles tentatives en cas d'échec
+      activeDeadlineSeconds: 600     # une sauvegarde bloquée est tuée au bout de 10 min
+      template:
+        metadata:
+          labels:
+            app: db-backup           # autorisé à joindre la base par la NetworkPolicy db
+        spec:
+          restartPolicy: Never
+          securityContext:           # profil « restricted », comme les autres pods
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70              # le volume des dumps devient inscriptible par l'uid 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pg-dump
+              image: {{ .Values.db.image }}   # même version que le serveur : pg_dump doit être >= au serveur
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - { name: PGHOST, value: db }
+                - { name: PGDATABASE, value: {{ .Values.db.name | quote }} }
+                - { name: PGUSER, value: {{ .Values.db.user | quote }} }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: {{ .Values.secretName }}, key: DB_PASSWORD }
+                - { name: RETENTION_DAYS, value: {{ .Values.backup.retentionDays | quote }} }
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  FICHIER=/backups/portfolio-$(date +%Y%m%d-%H%M%S).dump
+                  # -Fc : format compressé, restaurable table par table avec pg_restore
+                  # Écrit d'abord dans un .part : un dump interrompu n'est jamais pris pour un bon
+                  pg_dump -Fc -f "$FICHIER.part"
+                  mv "$FICHIER.part" "$FICHIER"
+                  # Vérifie que le fichier est lisible (liste son contenu sans rien restaurer)
+                  pg_restore --list "$FICHIER" > /dev/null
+                  echo "Sauvegarde OK : $FICHIER ($(du -h "$FICHIER" | cut -f1))"
+                  # Rétention : supprime les dumps de plus de N jours
+                  find /backups -name 'portfolio-*.dump' -mtime +"$RETENTION_DAYS" -print -delete
+                  ls -lh /backups
+              resources:
+                requests: { memory: 64Mi, cpu: 50m }
+                limits:   { memory: 256Mi }
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: db-backups
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
+{{- end }}
