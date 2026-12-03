@@ -26,8 +26,29 @@ spec:
       labels:
         app: web
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101           # utilisateur « nginx » de l'image officielle
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+        sysctls:
+          # Autorise un utilisateur non-root à écouter sur le port 80 (< 1024),
+          # sans capability NET_BIND_SERVICE : l'image et le port ne changent pas
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "0"
       containers:
         - name: nginx
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: cache
+              mountPath: /var/cache/nginx   # fichiers temporaires de nginx (proxy, uploads)
+            - name: run
+              mountPath: /run               # nginx.pid
           image: "{{ .Values.image.registry }}/portfolio-web:{{ .Values.image.tag }}"
           ports:
             - containerPort: 80
@@ -39,3 +60,10 @@ spec:
             periodSeconds: 20
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
+      volumes:
+        - name: cache
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: run
+          emptyDir:
+            sizeLimit: 1Mi
