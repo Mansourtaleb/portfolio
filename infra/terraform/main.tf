@@ -1,6 +1,13 @@
 resource "kubernetes_namespace_v1" "portfolio" {
   metadata {
     name = var.namespace
+    # Pod Security Admission : l'API Kubernetes REFUSE tout pod qui ne respecte pas le profil
+    # « restricted » (root, privilèges, capabilities, pas de seccomp…). warn/audit : messages en plus.
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "restricted"
+      "pod-security.kubernetes.io/warn"    = "restricted"
+      "pod-security.kubernetes.io/audit"   = "restricted"
+    }
   }
 }
 
