@@ -1,0 +1,80 @@
+# Test de restauration : « une sauvegarde qui n'a jamais été restaurée n'est pas une sauvegarde ».
+# Restaure le dernier dump dans une base TEMPORAIRE (restore_test), compare le nombre de lignes
+# de chaque table avec la base de production, puis supprime la base temporaire.
+# La production n'est jamais modifiée (lecture seule sur « portfolio »).
+#
+# Usage :
+#   kubectl apply -f infra/backup/restore-test.yaml
+#   kubectl wait --for=condition=complete job/db-restore-test -n portfolio --timeout=3m
+#   kubectl logs job/db-restore-test -n portfolio
+#   kubectl delete -f infra/backup/restore-test.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-restore-test
+  namespace: portfolio
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: db-backup            # même label que la sauvegarde : autorisé par la NetworkPolicy de la base
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: restore-test
+          image: postgres:17-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - { name: PGHOST, value: db }
+            - { name: PGUSER, value: portfolio }
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: { name: portfolio-secrets, key: DB_PASSWORD }
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              DUMP=$(ls -t /backups/portfolio-*.dump | head -1)
+              echo "Dump testé : $DUMP"
+              dropdb --if-exists restore_test
+              createdb restore_test
+              # Supprime la base temporaire quoi qu'il arrive (succès ou échec)
+              trap 'dropdb --if-exists restore_test && echo "Base temporaire supprimée"' EXIT
+              pg_restore --no-owner --exit-on-error -d restore_test "$DUMP"
+              echo "Restauration OK. Comparaison table par table :"
+              ECARTS=0
+              for T in $(psql -d portfolio -Atc "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1"); do
+                PROD=$(psql -d portfolio -Atc "select count(*) from public.\"$T\"")
+                REST=$(psql -d restore_test -Atc "select count(*) from public.\"$T\"")
+                if [ "$PROD" = "$REST" ]; then ETAT=OK; else ETAT=ECART; ECARTS=$((ECARTS+1)); fi
+                printf '  %-32s prod=%-6s restauré=%-6s %s\n' "$T" "$PROD" "$REST" "$ETAT"
+              done
+              if [ "$ECARTS" -ne 0 ]; then
+                echo "ÉCHEC : $ECARTS table(s) différente(s) (normal seulement si des données ont changé depuis le dump)"
+                exit 1
+              fi
+              echo "TEST DE RESTAURATION RÉUSSI"
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+              readOnly: true      # le test ne peut pas abîmer les sauvegardes
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: db-backups
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
